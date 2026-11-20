@@ -411,11 +411,34 @@ const DayBook = () => {
     }
   };
 
-  const generatePDF = (project) => {
+  const generatePDF = async (project) => {
     const nameParts = (project.project_name || '').trim().split(/\s+/);
     const jobCard = nameParts[0] || '';
     const customerName = nameParts.slice(1).join(' ') || '';
     const branchName = (project.company || '').toLowerCase().replace(/\s+/g, '');
+    
+    // Resolve Sale Invoice Number (from enriched Frappe data, notes, or live fetch)
+    const enrichedInvoices = enrichedData[project.name]?.invoiceNames || [];
+    let saleInvoiceNo = enrichedInvoices[0] ||
+                        extractNote(project.notes, 'Sale Invoice Number') ||
+                        extractNote(project.notes, 'Sale Invoice') ||
+                        extractNote(project.notes, 'Sales Invoice') ||
+                        extractNote(project.notes, 'Invoice Number') ||
+                        extractNote(project.notes, 'Invoice No') ||
+                        extractNote(project.notes, 'Invoice') ||
+                        project.custom_sales_invoice ||
+                        '';
+
+    if (!saleInvoiceNo && project.name) {
+      try {
+        const linked = await getLinkedSalesInvoices(project.name);
+        if (linked && linked.length > 0) {
+          saleInvoiceNo = linked[0].name || '';
+        }
+      } catch (err) {
+        console.warn('Could not fetch linked sales invoice for PDF:', err);
+      }
+    }
     
     let phoneNoTop = '';
     let addressTop = '';
@@ -539,6 +562,14 @@ const DayBook = () => {
       doc.text("Payment Type :", 18, 91.5);
       doc.setFont("helvetica", "normal");
       doc.text(String(paymentTypeStr || ''), 45, 91.5);
+
+      // Sale invoice number under Customer Phone
+      const invoiceLabel = "Sale invoice number :";
+      doc.setFont("helvetica", "bold");
+      doc.text(invoiceLabel, 104, 91.5);
+      const invoiceValX = 104 + doc.getTextWidth(invoiceLabel) + 2.5;
+      doc.setFont("helvetica", "normal");
+      doc.text(String(saleInvoiceNo || '-'), invoiceValX, 91.5, { maxWidth: 194 - invoiceValX });
 
       // Items Table
       const tableStartY = 103;
