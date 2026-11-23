@@ -90,7 +90,7 @@ export const fetchLatestJobCardCode = async (branchName, existingProjects = []) 
   try {
     // Ultra-light query: only top 10 projects for this specific branch directly from ERPNext
     const filters = JSON.stringify([["company", "=", canonical]]);
-    const fields = JSON.stringify(["name", "project_name", "creation"]);
+    const fields = JSON.stringify(["name", "project_name", "company", "creation"]);
     const res = await fetch(
       `${API_URL}/api/resource/Project?filters=${encodeURIComponent(filters)}&fields=${encodeURIComponent(fields)}&limit_page_length=10&order_by=creation desc`,
       { headers: getHeaders(), credentials: 'omit', signal: controller.signal }

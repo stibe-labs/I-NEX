@@ -267,11 +267,12 @@ const CustomerDetails = () => {
           return pCode === finalCode;
         });
         
-        if (codeIsTaken) {
-          const liveNextCode = await fetchLatestJobCardCode(canonicalBranch, projects);
-          if (liveNextCode) {
+        // Fetch live next code from server to guarantee no concurrent collision
+        const liveNextCode = await fetchLatestJobCardCode(canonicalBranch, projects);
+        if (codeIsTaken || (liveNextCode && parseInt(liveNextCode, 10) > parseInt(finalCode, 10))) {
+          if (liveNextCode && liveNextCode !== finalCode) {
+            toast.success(`Job Card Code ${finalCode} was already taken. Auto-updated to ${liveNextCode} to prevent duplicates.`);
             finalCode = liveNextCode;
-            toast.success(`Job Card Code ${formData.code} was already taken. Auto-updated to ${liveNextCode} to prevent duplicates.`);
           }
         }
         
