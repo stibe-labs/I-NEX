@@ -313,10 +313,10 @@ export default function AdminDashboardLock({ onLogout }) {
           >
             Paid via Direct Bank NEFT / RTGS? Contact Support at{' '}
             <a
-              href="tel:9993335197"
+              href="tel:+917356765036"
               style={{ color: '#2563eb', fontWeight: 700, textDecoration: 'none' }}
             >
-              +91 9993335197
+              +91 73567 65036
             </a>
           </div>
         </div>
