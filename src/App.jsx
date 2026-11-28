@@ -14,7 +14,7 @@ import ExpenseIncome from './pages/ExpenseIncome';
 import PurchaseOrder from './pages/PurchaseOrder';
 import PhonePurchaseSale from './pages/PhonePurchaseSale';
 import INEXAccessories from './pages/INEXAccessories';
-import { SubscriptionProvider } from './context/SubscriptionContext';
+import { SubscriptionProvider, useSubscription } from './context/SubscriptionContext';
 import SubscriptionReminder from './components/SubscriptionReminder';
 import SubscriptionModal from './components/SubscriptionModal';
 import AdminDashboardLock from './components/AdminDashboardLock';
@@ -61,11 +61,18 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
 
 const Layout = ({ children }) => {
   const { logout, user } = useAuth();
+  const { subscription } = useSubscription();
   const location = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = React.useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = React.useState(() => {
     return localStorage.getItem('inex_sidebar_collapsed') === 'true';
   });
+
+  // If Admin is blocked due to unpaid subscription, completely lock down the entire Admin Portal!
+  // No routes (Customers, Day Book, Expenses, Team, etc.) can be opened until payment is made.
+  if (user?.role === 'admin' && subscription?.isBlocked) {
+    return <AdminDashboardLock onLogout={logout} />;
+  }
 
   const toggleSidebar = () => {
     setIsSidebarCollapsed(prev => {
@@ -192,13 +199,7 @@ const Layout = ({ children }) => {
 
 const DashboardRouter = () => {
   const { user } = useAuth();
-  if (user?.role === 'admin') {
-    return (
-      <AdminDashboardLock>
-        <AdminDashboard />
-      </AdminDashboardLock>
-    );
-  }
+  if (user?.role === 'admin') return <AdminDashboard />;
   if (user?.role === 'branch') return <BranchDashboard />;
   return <Navigate to="/login" replace />;
 };

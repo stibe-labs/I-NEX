@@ -85,29 +85,73 @@ const SETTLER_BASE_URL = process.env.SETTLER_BASE_URL || 'https://settler.pydart
 const PLATFORM_OVERRIDE_KEY = process.env.PLATFORM_OVERRIDE_KEY || 'stibe_inex_override_2026';
 const SUBSCRIPTION_CLIENT_NAME = process.env.SUBSCRIPTION_CLIENT_NAME || 'i-NEX Admin';
 const SUBSCRIPTION_CLIENT_PHONE = process.env.SUBSCRIPTION_CLIENT_PHONE || '9993335197';
+const START_BILLING_MONTH = process.env.START_BILLING_MONTH || '2026-12';
 
-const getBillingContext = (simulatedDay) => {
+const getBillingContext = (simulatedDay, simulatedMonth, testLock, testReminder) => {
   const now = new Date();
   const istString = now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" });
   const istDate = new Date(istString);
-  const year = istDate.getFullYear();
-  const month = istDate.getMonth() + 1; // 1-12
-  const day = simulatedDay !== undefined && simulatedDay !== null && simulatedDay !== '' 
-    ? parseInt(simulatedDay, 10) 
-    : istDate.getDate();
-  const billingMonth = `${year}-${String(month).padStart(2, '0')}`;
+  const realYear = istDate.getFullYear();
+  const realMonth = istDate.getMonth() + 1; // 1-12
+  const realBillingMonth = `${realYear}-${String(realMonth).padStart(2, '0')}`;
+
+  let billingMonth = simulatedMonth || realBillingMonth;
+  let day;
+
+  if (testLock === '1' || testLock === 'true' || testLock === true) {
+    billingMonth = '2026-12';
+    day = 5;
+  } else if (testReminder === '1' || testReminder === 'true' || testReminder === true) {
+    billingMonth = '2026-12';
+    day = 2;
+  } else {
+    day = simulatedDay !== undefined && simulatedDay !== null && simulatedDay !== '' 
+      ? parseInt(simulatedDay, 10) 
+      : (simulatedMonth && simulatedMonth !== realBillingMonth ? 1 : istDate.getDate());
+  }
+
+  const [yearStr, monthStr] = billingMonth.split('-');
+  const year = parseInt(yearStr, 10);
+  const month = parseInt(monthStr, 10);
   const dueDateString = `${year}-${String(month).padStart(2, '0')}-05`;
   const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const monthName = monthNames[month - 1];
 
-  return { year, month, day, billingMonth, dueDateString, monthName };
+  const isBeforeStartMonth = billingMonth < START_BILLING_MONTH;
+
+  return { year, month, day, billingMonth, dueDateString, monthName, isBeforeStartMonth };
 };
 
-// 1. Get Subscription Status (Rules: Days 1-4 = Reminder; Day 5+ = Block Admin Dashboard if Unpaid)
+// 1. Get Subscription Status (Starts December 2026: Days 1-4 = Reminder; Day 5+ = Full Admin Portal Block if Unpaid)
 app.get('/api/subscription/status', async (req, res) => {
   try {
-    const { simulated_day } = req.query;
-    const { year, month, day, billingMonth, dueDateString, monthName } = getBillingContext(simulated_day);
+    const { simulated_day, simulated_month, test_lock, test_reminder } = req.query;
+    const { year, month, day, billingMonth, dueDateString, monthName, isBeforeStartMonth } = getBillingContext(
+      simulated_day,
+      simulated_month,
+      test_lock,
+      test_reminder
+    );
+
+    // If before start month (e.g. November 2026 < 2026-12), billing has not started yet
+    if (isBeforeStartMonth) {
+      return res.json({
+        billingMonth,
+        monthName,
+        year,
+        currentDay: day,
+        dueDate: dueDateString,
+        dueDateFormatted: `5th ${monthName} ${year}`,
+        amount: SUBSCRIPTION_AMOUNT,
+        status: 'EXEMPT',
+        isPaid: true,
+        shouldShowReminder: false,
+        isBlocked: false,
+        isBeforeStartMonth: true,
+        startBillingMonth: START_BILLING_MONTH,
+        message: `Subscription billing starts in ${START_BILLING_MONTH}`
+      });
+    }
 
     let result = await pool.query('SELECT * FROM software_subscriptions WHERE billing_month = $1', [billingMonth]);
     let sub = result.rows[0];
@@ -141,7 +185,8 @@ app.get('/api/subscription/status', async (req, res) => {
       receiptNumber: sub.receipt_number,
       paidAt: sub.paid_at,
       settlerInvoiceId: sub.settler_invoice_id,
-      cashfreeOrderId: sub.cashfree_order_id
+      cashfreeOrderId: sub.cashfree_order_id,
+      startBillingMonth: START_BILLING_MONTH
     });
   } catch (error) {
     console.error('Error in /api/subscription/status:', error);
@@ -152,8 +197,24 @@ app.get('/api/subscription/status', async (req, res) => {
 // 2. Create Checkout Session via Settler & Cashfree
 app.post('/api/subscription/create-checkout', async (req, res) => {
   try {
-    const { simulated_day } = req.body || {};
-    const { year, month, billingMonth, dueDateString, monthName } = getBillingContext(simulated_day);
+    const { simulated_day, simulated_month, test_lock, test_reminder } = req.body || {};
+    let { year, month, billingMonth, dueDateString, monthName, isBeforeStartMonth } = getBillingContext(
+      simulated_day,
+      simulated_month,
+      test_lock,
+      test_reminder
+    );
+
+    // If client initiates checkout before start month, target the start month (December 2026)
+    if (isBeforeStartMonth) {
+      billingMonth = START_BILLING_MONTH;
+      const [sYear, sMonth] = START_BILLING_MONTH.split('-');
+      year = parseInt(sYear, 10);
+      month = parseInt(sMonth, 10);
+      dueDateString = `${year}-${String(month).padStart(2, '0')}-05`;
+      const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+      monthName = monthNames[month - 1];
+    }
 
     let result = await pool.query('SELECT * FROM software_subscriptions WHERE billing_month = $1', [billingMonth]);
     let sub = result.rows[0];
@@ -227,13 +288,17 @@ app.post('/api/subscription/create-checkout', async (req, res) => {
       cashfreeOrderId: orderData.cashfreeOrderId,
       paymentSessionId: orderData.paymentSessionId,
       payUrl: `${SETTLER_BASE_URL}/pay/${invoiceId}`,
-      amount
+      amount,
+      billingMonth,
+      monthName,
+      year
     });
   } catch (error) {
     console.error('Error creating subscription checkout:', error);
     res.status(500).json({ error: error.message || 'Internal Server Error' });
   }
 });
+
 
 // 3. Verify Payment Status & Auto-Unlock
 app.post('/api/subscription/verify', async (req, res) => {
