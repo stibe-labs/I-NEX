@@ -1,13 +1,24 @@
 import React, { useState } from 'react';
 import { useAuth } from '../App';
 import { useSubscription } from '../context/SubscriptionContext';
-import { Bell, CreditCard, ChevronRight, X, AlertTriangle, Sparkles } from 'lucide-react';
+import { Bell, CreditCard, ChevronRight, X, AlertTriangle, Sparkles, Loader2 } from 'lucide-react';
 
 export default function SubscriptionReminder() {
   const { user } = useAuth();
   const { subscription, openPayModal } = useSubscription();
   const [isMinimized, setIsMinimized] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
+  const [btnLoading, setBtnLoading] = useState(false);
+
+  const handlePayClick = async () => {
+    if (btnLoading) return;
+    setBtnLoading(true);
+    try {
+      await openPayModal();
+    } finally {
+      setBtnLoading(false);
+    }
+  };
 
   // Strictly check rules:
   // 1. Only show for Admin role
@@ -169,30 +180,41 @@ export default function SubscriptionReminder() {
 
         {/* Action Button */}
         <button
-          onClick={openPayModal}
+          onClick={handlePayClick}
+          disabled={btnLoading}
           style={{
             width: '100%',
             background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)',
             color: '#ffffff',
             border: 'none',
             borderRadius: '10px',
-            padding: '9px 14px',
+            padding: '10px 14px',
             fontSize: '0.82rem',
             fontWeight: 700,
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
             gap: '8px',
-            cursor: 'pointer',
+            cursor: btnLoading ? 'not-allowed' : 'pointer',
+            opacity: btnLoading ? 0.9 : 1,
             boxShadow: '0 4px 12px rgba(234, 88, 12, 0.3)',
             transition: 'all 0.15s ease'
           }}
-          onMouseOver={(e) => e.currentTarget.style.transform = 'translateY(-1px)'}
-          onMouseOut={(e) => e.currentTarget.style.transform = 'translateY(0)'}
+          onMouseOver={(e) => !btnLoading && (e.currentTarget.style.transform = 'translateY(-1px)')}
+          onMouseOut={(e) => !btnLoading && (e.currentTarget.style.transform = 'translateY(0)')}
         >
-          <CreditCard size={15} />
-          <span>Pay ₹1,000 Online</span>
-          <ChevronRight size={15} />
+          {btnLoading ? (
+            <>
+              <Loader2 size={16} className="animate-spin" />
+              <span>Connecting Gateway...</span>
+            </>
+          ) : (
+            <>
+              <CreditCard size={15} />
+              <span>Pay ₹1,000 Online</span>
+              <ChevronRight size={15} />
+            </>
+          )}
         </button>
       </div>
     </div>

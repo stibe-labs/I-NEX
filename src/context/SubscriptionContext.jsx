@@ -9,6 +9,7 @@ export const SubscriptionProvider = ({ children }) => {
   const [loading, setLoading] = useState(true);
   const [checkoutData, setCheckoutData] = useState(null);
   const [isPayModalOpen, setIsPayModalOpen] = useState(false);
+  const [isInitiating, setIsInitiating] = useState(false);
   const [verifying, setVerifying] = useState(false);
 
   const loadStatus = useCallback(async (simulatedDay) => {
@@ -16,6 +17,18 @@ export const SubscriptionProvider = ({ children }) => {
       setLoading(true);
       const data = await fetchSubscriptionStatus(simulatedDay);
       setSubscription(data);
+
+      // Pre-warm payment session in background if reminder or lock is active
+      if (data && !data.isPaid) {
+        createSubscriptionCheckout(simulatedDay)
+          .then((preloaded) => {
+            if (preloaded && preloaded.payUrl) {
+              setCheckoutData(preloaded);
+            }
+          })
+          .catch(() => {});
+      }
+
       return data;
     } catch (err) {
       console.error('Failed to load subscription status:', err);
@@ -33,19 +46,26 @@ export const SubscriptionProvider = ({ children }) => {
     return () => clearInterval(interval);
   }, [loadStatus]);
 
-  const initiateCheckout = async () => {
+  const openPayModal = async () => {
+    // If checkoutData is already available from pre-warm or fast cache, open immediately!
+    if (checkoutData && checkoutData.payUrl) {
+      setIsPayModalOpen(true);
+      return checkoutData;
+    }
+
     try {
-      setLoading(true);
+      setIsInitiating(true);
+      setIsPayModalOpen(true); // Open modal immediately with loading placeholder
       const data = await createSubscriptionCheckout();
       setCheckoutData(data);
-      setIsPayModalOpen(true);
       return data;
     } catch (err) {
       console.error('Checkout error:', err);
       toast.error(err.message || 'Could not initiate payment');
+      setIsPayModalOpen(false);
       throw err;
     } finally {
-      setLoading(false);
+      setIsInitiating(false);
     }
   };
 
@@ -69,10 +89,6 @@ export const SubscriptionProvider = ({ children }) => {
     }
   };
 
-  const openPayModal = () => {
-    initiateCheckout();
-  };
-
   const closePayModal = () => {
     setIsPayModalOpen(false);
   };
@@ -85,6 +101,7 @@ export const SubscriptionProvider = ({ children }) => {
         verifying,
         checkoutData,
         isPayModalOpen,
+        isInitiating,
         openPayModal,
         closePayModal,
         refreshSubscription: loadStatus,

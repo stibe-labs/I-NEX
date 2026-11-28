@@ -197,8 +197,14 @@ export default function SubscriptionModal() {
                 allow="payment"
               />
             ) : (
-              <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Loader2 size={32} className="animate-spin text-blue-600" />
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '2rem' }}>
+                <Loader2 size={40} className="animate-spin" style={{ color: '#2563eb', marginBottom: '1.25rem' }} />
+                <h4 style={{ margin: 0, color: '#0f172a', fontWeight: 700, fontSize: '1.15rem' }}>
+                  Securing Connection...
+                </h4>
+                <p style={{ margin: '0.4rem 0 0 0', color: '#64748b', fontSize: '0.88rem' }}>
+                  Connecting to Settler Secure Payment Gateway
+                </p>
               </div>
             )}
 

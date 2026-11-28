@@ -239,6 +239,22 @@ app.post('/api/subscription/create-checkout', async (req, res) => {
 
     const amount = parseFloat(sub.amount_rupees);
 
+    // Fast cache: If order session was already generated for this billing month, return instantly!
+    if (sub.settler_invoice_id && sub.cashfree_order_id && sub.payment_session_id) {
+      return res.json({
+        success: true,
+        invoiceId: sub.settler_invoice_id,
+        cashfreeOrderId: sub.cashfree_order_id,
+        paymentSessionId: sub.payment_session_id,
+        payUrl: `${SETTLER_BASE_URL}/pay/${sub.settler_invoice_id}`,
+        amount,
+        billingMonth,
+        monthName,
+        year,
+        cached: true
+      });
+    }
+
     // Call Settler Invoice Creation
     const createRes = await fetch(`${SETTLER_BASE_URL}/api/v1/invoices/create`, {
       method: 'POST',
@@ -277,9 +293,9 @@ app.post('/api/subscription/create-checkout', async (req, res) => {
     // Save references to PostgreSQL
     await pool.query(
       `UPDATE software_subscriptions
-       SET settler_invoice_id = $1, cashfree_order_id = $2, updated_at = CURRENT_TIMESTAMP
-       WHERE billing_month = $3`,
-      [invoiceId, orderData.cashfreeOrderId, billingMonth]
+       SET settler_invoice_id = $1, cashfree_order_id = $2, payment_session_id = $3, updated_at = CURRENT_TIMESTAMP
+       WHERE billing_month = $4`,
+      [invoiceId, orderData.cashfreeOrderId, orderData.paymentSessionId, billingMonth]
     );
 
     res.json({

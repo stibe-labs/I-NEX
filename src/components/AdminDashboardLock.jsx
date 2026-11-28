@@ -1,14 +1,25 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useAuth } from '../App';
 import { useSubscription } from '../context/SubscriptionContext';
-import { Lock, ShieldAlert, CreditCard, CheckCircle2, LogOut } from 'lucide-react';
+import { Lock, ShieldAlert, CreditCard, CheckCircle2, LogOut, Loader2 } from 'lucide-react';
 import SubscriptionModal from './SubscriptionModal';
 
 export default function AdminDashboardLock({ onLogout }) {
   const { user, logout } = useAuth();
   const { subscription, loading, openPayModal } = useSubscription();
+  const [btnLoading, setBtnLoading] = useState(false);
 
   const handleLogout = onLogout || logout;
+
+  const handlePayClick = async () => {
+    if (btnLoading) return;
+    setBtnLoading(true);
+    try {
+      await openPayModal();
+    } finally {
+      setBtnLoading(false);
+    }
+  };
 
   return (
     <div
@@ -237,7 +248,8 @@ export default function AdminDashboardLock({ onLogout }) {
 
           {/* Pay Button */}
           <button
-            onClick={openPayModal}
+            onClick={handlePayClick}
+            disabled={btnLoading}
             style={{
               width: '100%',
               background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)',
@@ -251,16 +263,26 @@ export default function AdminDashboardLock({ onLogout }) {
               alignItems: 'center',
               justifyContent: 'center',
               gap: '10px',
-              cursor: 'pointer',
+              cursor: btnLoading ? 'not-allowed' : 'pointer',
+              opacity: btnLoading ? 0.9 : 1,
               boxShadow: '0 8px 24px -4px rgba(220, 38, 38, 0.45)',
               transition: 'all 0.15s ease',
               marginBottom: '1rem'
             }}
-            onMouseOver={(e) => (e.currentTarget.style.transform = 'translateY(-2px)')}
-            onMouseOut={(e) => (e.currentTarget.style.transform = 'translateY(0)')}
+            onMouseOver={(e) => !btnLoading && (e.currentTarget.style.transform = 'translateY(-2px)')}
+            onMouseOut={(e) => !btnLoading && (e.currentTarget.style.transform = 'translateY(0)')}
           >
-            <CreditCard size={20} />
-            <span>Pay ₹1,000 Online & Reactivate Now</span>
+            {btnLoading ? (
+              <>
+                <Loader2 size={20} className="animate-spin" />
+                <span>Connecting Gateway...</span>
+              </>
+            ) : (
+              <>
+                <CreditCard size={20} />
+                <span>Pay ₹1,000 Online & Reactivate Now</span>
+              </>
+            )}
           </button>
 
           {/* Branch Counters Protection Note */}

@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS software_subscriptions (
     status VARCHAR(20) DEFAULT 'UNPAID',
     settler_invoice_id VARCHAR(100),
     cashfree_order_id VARCHAR(100),
+    payment_session_id TEXT,
     payment_method VARCHAR(50),
     bank_reference VARCHAR(100),
     receipt_number VARCHAR(100),
