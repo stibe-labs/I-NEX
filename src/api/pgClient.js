@@ -59,3 +59,56 @@ export const saveExpense = async (data) => {
     throw error;
   }
 };
+
+// --- Subscription APIs ---
+
+export const fetchSubscriptionStatus = async (simulatedDay) => {
+  try {
+    const url = simulatedDay !== undefined && simulatedDay !== null
+      ? `${PG_API_URL}/subscription/status?simulated_day=${simulatedDay}`
+      : `${PG_API_URL}/subscription/status`;
+    const res = await fetch(url, { headers: getHeaders() });
+    if (!res.ok) throw new Error('Failed to fetch subscription status');
+    return await res.json();
+  } catch (error) {
+    console.error('fetchSubscriptionStatus error:', error);
+    throw error;
+  }
+};
+
+export const createSubscriptionCheckout = async (simulatedDay) => {
+  try {
+    const res = await fetch(`${PG_API_URL}/subscription/create-checkout`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ simulated_day: simulatedDay })
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || 'Failed to create subscription checkout');
+    }
+    return await res.json();
+  } catch (error) {
+    console.error('createSubscriptionCheckout error:', error);
+    throw error;
+  }
+};
+
+export const verifySubscriptionPayment = async (orderId, simulatedDay) => {
+  try {
+    const res = await fetch(`${PG_API_URL}/subscription/verify`, {
+      method: 'POST',
+      headers: getHeaders(),
+      body: JSON.stringify({ orderId, simulated_day: simulatedDay })
+    });
+    if (!res.ok) {
+      const errData = await res.json().catch(() => ({}));
+      throw new Error(errData.error || 'Failed to verify payment');
+    }
+    return await res.json();
+  } catch (error) {
+    console.error('verifySubscriptionPayment error:', error);
+    throw error;
+  }
+};
+

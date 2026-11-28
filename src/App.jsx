@@ -14,6 +14,10 @@ import ExpenseIncome from './pages/ExpenseIncome';
 import PurchaseOrder from './pages/PurchaseOrder';
 import PhonePurchaseSale from './pages/PhonePurchaseSale';
 import INEXAccessories from './pages/INEXAccessories';
+import { SubscriptionProvider } from './context/SubscriptionContext';
+import SubscriptionReminder from './components/SubscriptionReminder';
+import SubscriptionModal from './components/SubscriptionModal';
+import AdminDashboardLock from './components/AdminDashboardLock';
 import './index.css';
 
 // Simple mockup of auth state for UI flow
@@ -175,6 +179,8 @@ const Layout = ({ children }) => {
         <main className="main-content">
           {children}
         </main>
+        <SubscriptionReminder />
+        <SubscriptionModal />
         <footer className="app-footer powered-by-label">
           <span>powered by</span>
           <img src="/stibe-logo.png" alt="STIBE" className="powered-by-logo" />
@@ -186,7 +192,13 @@ const Layout = ({ children }) => {
 
 const DashboardRouter = () => {
   const { user } = useAuth();
-  if (user?.role === 'admin') return <AdminDashboard />;
+  if (user?.role === 'admin') {
+    return (
+      <AdminDashboardLock>
+        <AdminDashboard />
+      </AdminDashboardLock>
+    );
+  }
   if (user?.role === 'branch') return <BranchDashboard />;
   return <Navigate to="/login" replace />;
 };
@@ -194,34 +206,36 @@ const DashboardRouter = () => {
 function App() {
   return (
     <AuthProvider>
-      <Toaster 
-        position="top-center" 
-        toastOptions={{
-          style: {
-            background: 'rgba(255, 255, 255, 0.9)',
-            backdropFilter: 'blur(10px)',
-            border: '1px solid rgba(0, 0, 0, 0.05)',
-            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.05)',
-            color: 'var(--text-primary)',
-            fontSize: '0.9rem',
-            padding: '1rem 1.5rem',
-          }
-        }} 
-      />
-      <Router>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/daybook" element={<ProtectedRoute><Layout><DayBook /></Layout></ProtectedRoute>} />
-          <Route path="/team" element={<ProtectedRoute allowedRoles={['admin']}><Layout><TeamManagement /></Layout></ProtectedRoute>} />
-          <Route path="/customers" element={<ProtectedRoute><Layout><CustomerDetails /></Layout></ProtectedRoute>} />
-          <Route path="/accessories" element={<ProtectedRoute><Layout><Accessories /></Layout></ProtectedRoute>} />
-          <Route path="/inex-accessories" element={<ProtectedRoute><Layout><INEXAccessories /></Layout></ProtectedRoute>} />
-          <Route path="/expenses" element={<ProtectedRoute><Layout><ExpenseIncome /></Layout></ProtectedRoute>} />
-          <Route path="/purchase" element={<ProtectedRoute><Layout><PurchaseOrder /></Layout></ProtectedRoute>} />
-          <Route path="/phone-purchase-sale" element={<ProtectedRoute><Layout><PhonePurchaseSale /></Layout></ProtectedRoute>} />
-          <Route path="/" element={<ProtectedRoute><Layout><DashboardRouter /></Layout></ProtectedRoute>} />
-        </Routes>
-      </Router>
+      <SubscriptionProvider>
+        <Toaster 
+          position="top-center" 
+          toastOptions={{
+            style: {
+              background: 'rgba(255, 255, 255, 0.9)',
+              backdropFilter: 'blur(10px)',
+              border: '1px solid rgba(0, 0, 0, 0.05)',
+              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.05)',
+              color: 'var(--text-primary)',
+              fontSize: '0.9rem',
+              padding: '1rem 1.5rem',
+            }
+          }} 
+        />
+        <Router>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/daybook" element={<ProtectedRoute><Layout><DayBook /></Layout></ProtectedRoute>} />
+            <Route path="/team" element={<ProtectedRoute allowedRoles={['admin']}><Layout><TeamManagement /></Layout></ProtectedRoute>} />
+            <Route path="/customers" element={<ProtectedRoute><Layout><CustomerDetails /></Layout></ProtectedRoute>} />
+            <Route path="/accessories" element={<ProtectedRoute><Layout><Accessories /></Layout></ProtectedRoute>} />
+            <Route path="/inex-accessories" element={<ProtectedRoute><Layout><INEXAccessories /></Layout></ProtectedRoute>} />
+            <Route path="/expenses" element={<ProtectedRoute><Layout><ExpenseIncome /></Layout></ProtectedRoute>} />
+            <Route path="/purchase" element={<ProtectedRoute><Layout><PurchaseOrder /></Layout></ProtectedRoute>} />
+            <Route path="/phone-purchase-sale" element={<ProtectedRoute><Layout><PhonePurchaseSale /></Layout></ProtectedRoute>} />
+            <Route path="/" element={<ProtectedRoute><Layout><DashboardRouter /></Layout></ProtectedRoute>} />
+          </Routes>
+        </Router>
+      </SubscriptionProvider>
     </AuthProvider>
   );
 }
