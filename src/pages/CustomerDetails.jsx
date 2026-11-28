@@ -385,8 +385,19 @@ const CustomerDetails = () => {
     return match ? match[1].trim() : '';
   };
 
+  const INTERNAL_PURCHASE_CODES = ['stock', 'damage', 'tools', 'expense', 'consumable', 'consumables', 'spare', 'spares'];
+  const isInternalPurchase = (proj) => {
+    const nameStr = (proj.project_name || '').toLowerCase().trim();
+    const firstWord = nameStr.split(/\s+/)[0] || '';
+    return INTERNAL_PURCHASE_CODES.includes(firstWord) || 
+           INTERNAL_PURCHASE_CODES.some(kw => nameStr === `${kw} ${kw}` || nameStr === kw);
+  };
+
   // Filter projects based on search term, branch, status, receiver, and technician
   const filteredProjects = projects.filter(p => {
+    // Exclude internal shop purchases (TOOLS, DAMAGE, STOCK, etc.) from Customer Details
+    if (isInternalPurchase(p)) return false;
+
     // Branch Filter: Branches only see their own records. Admins see all.
     if (user?.role === 'branch' && normalizeBranchName(p.company) !== staffBranch) return false;
     

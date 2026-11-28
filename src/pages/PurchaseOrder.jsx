@@ -137,16 +137,23 @@ const PurchaseOrder = () => {
       if (match) {
           projectId = match.name;
       } else {
-          // Create new Project if not found
-          const projectName = `${formData.code} ${formData.customer_name}`;
-          const projectData = {
-              project_name: projectName,
-              company: user?.role === 'admin' ? (formData.branch || 'INEX') : (user?.name || 'INEX'),
-              expected_start_date: formData.date || undefined,
-              status: 'Completed',
-          };
-          const createdProj = await createProject(projectData);
-          projectId = createdProj.name;
+          // Only create a Project if it's an actual customer job card (not general internal stock/tools/damage)
+          const lowerCode = (formData.code || '').trim().toLowerCase();
+          const lowerCust = (formData.customer_name || '').trim().toLowerCase();
+          const isInternalStock = ['stock', 'damage', 'tools', 'expense', 'consumable', 'consumables', 'spare', 'spares'].some(
+            kw => lowerCode === kw || lowerCust === kw
+          );
+          if (!isInternalStock) {
+              const projectName = `${formData.code} ${formData.customer_name}`;
+              const projectData = {
+                  project_name: projectName,
+                  company: user?.role === 'admin' ? (formData.branch || 'INEX') : (user?.name || 'INEX'),
+                  expected_start_date: formData.date || undefined,
+                  status: 'Completed',
+              };
+              const createdProj = await createProject(projectData);
+              projectId = createdProj.name;
+          }
       }
 
       const supplierName = await ensureSupplier(formData.supplier_name);
@@ -156,11 +163,11 @@ const PurchaseOrder = () => {
       const rate = parseFloat(formData.purchase_price) || 0;
 
       // Pack details into remarks for easy fetching
-      const packedRemarks = `Item Description: ${formData.item_description}\nQuantity: ${qty}\nPurchase Price: ${rate}\nMode of Payment: ${formData.mode_of_payment}\nRemarks: ${formData.remarks}`;
+      const packedRemarks = `CODE: ${formData.code}\nCustomer Name: ${formData.customer_name}\nItem Description: ${formData.item_description}\nQuantity: ${qty}\nPurchase Price: ${rate}\nMode of Payment: ${formData.mode_of_payment}\nRemarks: ${formData.remarks}`;
 
       const invoiceData = {
         supplier: supplierName,
-        project: projectId,
+        ...(projectId ? { project: projectId } : {}),
         company: user?.role === 'admin' ? (formData.branch || 'INEX') : (user?.name || 'INEX'),
         posting_date: formData.date,
         items: [
@@ -169,7 +176,7 @@ const PurchaseOrder = () => {
                 qty: qty,
                 rate: rate,
                 description: formData.item_description || 'Purchase Item',
-                project: projectId
+                ...(projectId ? { project: projectId } : {})
             }
         ],
         remarks: packedRemarks
@@ -186,7 +193,7 @@ const PurchaseOrder = () => {
         if (editPiId) {
           await updatePurchaseInvoice(editPiId, {
             supplier: supplierName,
-            project: projectId,
+            ...(projectId ? { project: projectId } : {}),
             company: user?.role === 'admin' ? (formData.branch || 'INEX') : (user?.name || 'INEX'),
             posting_date: formData.date,
             due_date: formData.date,
@@ -196,7 +203,7 @@ const PurchaseOrder = () => {
                 qty: qty,
                 rate: rate,
                 description: formData.item_description || 'Purchase Item',
-                project: projectId,
+                ...(projectId ? { project: projectId } : {}),
                 purchase_receipt: editInvoiceId
               }
             ],
@@ -207,7 +214,7 @@ const PurchaseOrder = () => {
           try {
             const piDoc = await createPurchaseInvoice({
               supplier: supplierName,
-              project: projectId,
+              ...(projectId ? { project: projectId } : {}),
               company: user?.role === 'admin' ? (formData.branch || 'INEX') : (user?.name || 'INEX'),
               posting_date: formData.date,
               due_date: formData.date,
@@ -217,7 +224,7 @@ const PurchaseOrder = () => {
                   qty: qty,
                   rate: rate,
                   description: formData.item_description || 'Purchase Item',
-                  project: projectId,
+                  ...(projectId ? { project: projectId } : {}),
                   purchase_receipt: editInvoiceId
                 }
               ],
@@ -242,7 +249,7 @@ const PurchaseOrder = () => {
         try {
           const piData = {
             supplier: supplierName,
-            project: projectId,
+            ...(projectId ? { project: projectId } : {}),
             company: user?.role === 'admin' ? (formData.branch || 'INEX') : (user?.name || 'INEX'),
             posting_date: formData.date,
             due_date: formData.date,
@@ -252,7 +259,7 @@ const PurchaseOrder = () => {
                 qty: qty,
                 rate: rate,
                 description: formData.item_description || 'Purchase Item',
-                project: projectId,
+                ...(projectId ? { project: projectId } : {}),
                 ...(receiptName ? { purchase_receipt: receiptName } : {})
               }
             ],
@@ -317,10 +324,13 @@ const PurchaseOrder = () => {
     else if (/^bank$/i.test(rawMop)) normalizedMop = 'Bank';
     else if (/^credit$/i.test(rawMop)) normalizedMop = 'Credit';
 
+    const editCode = (code && code !== '-') ? code : (extractNote(invoice.remarks, 'CODE') || '');
+    const editCust = (custName && custName !== '-') ? custName : (extractNote(invoice.remarks, 'Customer Name') || '');
+
     setFormData({
       date: invoice.posting_date || getTodayDate(),
-      code: code,
-      customer_name: custName,
+      code: editCode,
+      customer_name: editCust,
       supplier_name: invoice.supplier || '',
       item_description: extractNote(invoice.remarks, 'Item Description') || '',
       qty: extractNote(invoice.remarks, 'Quantity') || '',
@@ -590,16 +600,20 @@ const PurchaseOrder = () => {
             </thead>
             <tbody>
               {filteredPurchases.map((p, i) => {
-                let code = '-';
-                let custName = '-';
-                if (p.project) {
-                    const matchProj = projects.find(proj => proj.name === p.project);
-                    if (matchProj) {
-                        const nameParts = (matchProj.project_name || '').trim().split(/\s+/);
-                        code = nameParts[0] || '';
-                        custName = nameParts.slice(1).join(' ') || '';
+                let code = extractNote(p.remarks, 'CODE');
+                let custName = extractNote(p.remarks, 'Customer Name');
+                if (!code || code === '-') {
+                    if (p.project) {
+                        const matchProj = projects.find(proj => proj.name === p.project);
+                        if (matchProj) {
+                            const nameParts = (matchProj.project_name || '').trim().split(/\s+/);
+                            code = nameParts[0] || '';
+                            custName = nameParts.slice(1).join(' ') || '';
+                        }
                     }
                 }
+                if (!code) code = '-';
+                if (!custName) custName = '-';
                 
                 let dateString = '-';
                 if (p.posting_date) {

@@ -81,6 +81,10 @@ const DayBook = () => {
 
   // Filter projects based on search term and user role and Day Book constraints
   const filteredProjects = projects.filter(p => {
+    // Exclude internal shop purchases (TOOLS, DAMAGE, STOCK, etc.)
+    const firstWord = (p.project_name || '').toLowerCase().trim().split(/\s+/)[0] || '';
+    if (['stock', 'damage', 'tools', 'expense', 'consumable', 'consumables', 'spare', 'spares'].includes(firstWord)) return false;
+
     // Include if it has actual Day Book data from notes OR enriched Frappe data
     const hasEnriched = enrichedData[p.name]?.hasInvoiceData;
     const hasDayBookData = hasEnriched ||
