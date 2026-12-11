@@ -844,6 +844,10 @@ export const fetchPurchaseInvoices = async () => {
 export const parsePhoneDetails = (remarks, itemText = '') => {
   let model = '';
   let imei = '';
+  let phone = '';
+  let warranty = '';
+  let paymentType = '';
+  let consumption = '';
 
   if (remarks && remarks !== 'No Remarks') {
     const imeiMatch = remarks.match(/IMEI(?:\s*Number)?:\s*([^\n\r,]+)/i);
@@ -851,6 +855,18 @@ export const parsePhoneDetails = (remarks, itemText = '') => {
 
     const modelMatch = remarks.match(/Model:\s*([^\n\r,]+)/i);
     if (modelMatch) model = modelMatch[1].trim();
+
+    const phoneMatch = remarks.match(/(?:Customer\s*)?Phone:\s*([^\n\r]+)/i);
+    if (phoneMatch) phone = phoneMatch[1].trim();
+
+    const warrantyMatch = remarks.match(/Warranty:\s*([^\n\r]+)/i);
+    if (warrantyMatch) warranty = warrantyMatch[1].trim();
+
+    const paymentMatch = remarks.match(/Payment\s*Type:\s*([^\n\r]+)/i);
+    if (paymentMatch) paymentType = paymentMatch[1].trim();
+
+    const consumptionMatch = remarks.match(/Consumption:\s*([^\n\r]+)/i);
+    if (consumptionMatch) consumption = consumptionMatch[1].trim();
   }
 
   if (itemText) {
@@ -871,12 +887,15 @@ export const parsePhoneDetails = (remarks, itemText = '') => {
     }
   }
 
-  const cleanImei = (imei && !['nill', 'null', 'n/a', 'na', '-'].includes(imei.toLowerCase().trim())) ? imei.trim() : '-';
-  const cleanModel = (model && !['nill', 'null', 'n/a', 'na', '-'].includes(model.toLowerCase().trim())) ? model.trim() : '-';
+  const cleanVal = (val) => (val && !['nill', 'null', 'n/a', 'na', '-'].includes(val.toLowerCase().trim())) ? val.trim() : '-';
 
   return {
-    model: cleanModel,
-    imei: cleanImei
+    model: cleanVal(model),
+    imei: cleanVal(imei),
+    phone: cleanVal(phone),
+    warranty: cleanVal(warranty),
+    paymentType: cleanVal(paymentType),
+    consumption: cleanVal(consumption)
   };
 };
 
@@ -1052,8 +1071,8 @@ export const fetchPhoneSales = async () => {
           console.warn('Error fetching SI details for ' + si.name, e);
         }
       }
-      const { model, imei } = parsePhoneDetails(si.remarks, itemText);
-      return { ...si, item_text: itemText, model, imei };
+      const { model, imei, phone, warranty, paymentType, consumption } = parsePhoneDetails(si.remarks, itemText);
+      return { ...si, item_text: itemText, model, imei, phone, warranty, paymentType, consumption };
     }));
 
     return enriched;

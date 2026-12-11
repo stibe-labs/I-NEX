@@ -21,9 +21,10 @@ import {
   deletePurchaseInvoice,
   deleteSalesInvoice
 } from '../api/frappeClient';
-import { Plus, Save, X, MoreVertical, Edit, Trash2 } from 'lucide-react';
+import { Plus, Save, X, MoreVertical, Edit, Trash2, Download } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../App';
+import { downloadInexInvoicePDF } from '../utils/invoicePdf';
 
 const PhonePurchaseSale = () => {
   const { user } = useAuth();
@@ -54,8 +55,12 @@ const PhonePurchaseSale = () => {
     date: getTodayDate(),
     branch_project: '', // Stores project name (e.g. PROJ-0792)
     party_name: '', // Supplier for Purchases, Customer for Sales
+    phone: '',
     model: '',
     imei: '',
+    consumption: 'USED PHONE',
+    warranty: '',
+    payment_type: '',
     amount: ''
   });
 
@@ -156,8 +161,12 @@ const PhonePurchaseSale = () => {
       date: getTodayDate(),
       branch_project: defaultBranchProj,
       party_name: '',
+      phone: '',
       model: '',
       imei: '',
+      consumption: 'USED PHONE',
+      warranty: '',
+      payment_type: '',
       amount: ''
     });
     setEditId(null);
@@ -169,8 +178,12 @@ const PhonePurchaseSale = () => {
       date: getTodayDate(),
       branch_project: defaultBranchProj,
       party_name: '',
+      phone: '',
       model: '',
       imei: '',
+      consumption: 'USED PHONE',
+      warranty: '',
+      payment_type: '',
       amount: ''
     });
     setEditId(null);
@@ -178,15 +191,37 @@ const PhonePurchaseSale = () => {
   };
 
   const getRecordDetails = (r) => {
-    if (r.model && r.imei && r.model !== '-' && r.imei !== '-') {
-      return { model: r.model, imei: r.imei };
-    }
     const itemText = r.item_text || r.item_description || r.description || '';
     const details = parsePhoneDetails(r.remarks, itemText);
     return {
       model: r.model && r.model !== '-' ? r.model : details.model,
-      imei: r.imei && r.imei !== '-' ? r.imei : details.imei
+      imei: r.imei && r.imei !== '-' ? r.imei : details.imei,
+      phone: r.phone && r.phone !== '-' ? r.phone : details.phone,
+      warranty: r.warranty && r.warranty !== '-' ? r.warranty : details.warranty,
+      paymentType: r.paymentType && r.paymentType !== '-' ? r.paymentType : details.paymentType,
+      consumption: r.consumption && r.consumption !== '-' ? r.consumption : details.consumption
     };
+  };
+
+  const handleDownloadInvoice = (r) => {
+    const details = getRecordDetails(r);
+    const safeInvoiceName = (r.name || r.customer || 'PhoneSale').replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    downloadInexInvoicePDF({
+      branch: getBranchFromRecord(r),
+      date: r.posting_date,
+      customerName: r.customer || '-',
+      customerPhone: details.phone || '-',
+      warranty: details.warranty || '-',
+      paymentType: details.paymentType && details.paymentType !== '-' ? details.paymentType : 'N/A',
+      saleInvoiceNo: r.name || '-',
+      model: details.model || '-',
+      imei: details.imei || '-',
+      consumption: details.consumption && details.consumption !== '-' ? details.consumption : 'USED PHONE',
+      amount: r.grand_total || 0,
+      fileName: `INEX_Invoice_${safeInvoiceName}.pdf`
+    });
+    setOpenMenuId(null);
   };
 
   const handleSave = async () => {
@@ -216,7 +251,16 @@ const PhonePurchaseSale = () => {
       const company = project.company || (user?.role === 'branch' ? user?.name : 'INEX');
       const cleanImei = formData.imei ? formData.imei.trim() : '';
       const cleanModel = formData.model ? formData.model.trim() : '';
-      const remarks = `Model: ${cleanModel}\nIMEI Number: ${cleanImei || '-'}`;
+      const remarks = activeTab === 'sales'
+        ? [
+            `Model: ${cleanModel}`,
+            `IMEI Number: ${cleanImei || '-'}`,
+            `Phone: ${formData.phone?.trim() || '-'}`,
+            `Warranty: ${formData.warranty?.trim() || '-'}`,
+            `Payment Type: ${formData.payment_type?.trim() || '-'}`,
+            `Consumption: ${formData.consumption?.trim() || 'USED PHONE'}`
+          ].join('\n')
+        : `Model: ${cleanModel}\nIMEI Number: ${cleanImei || '-'}`;
       const itemDesc = cleanImei ? `Model: ${cleanModel}, IMEI: ${cleanImei}` : `Model: ${cleanModel}`;
       // Build item name same as old behavior: "MODEL IMEI: IMEI_NUMBER"
       const rawItemName = cleanImei ? `${cleanModel} IMEI: ${cleanImei}` : cleanModel;
@@ -407,7 +451,7 @@ const PhonePurchaseSale = () => {
   const handleEdit = (r) => {
     const rawDate = r.posting_date ? r.posting_date.split('T')[0].split(' ')[0] : getTodayDate();
     const party = activeTab === 'purchases' ? (r.supplier || '') : (r.customer || '');
-    const { model, imei } = getRecordDetails(r);
+    const { model, imei, phone, warranty, paymentType, consumption } = getRecordDetails(r);
     
     // Resolve project for record
     const matchedProj = phoneProjects.find(p => p.name === r.project || getBranchFromProject(p) === getBranchFromRecord(r));
@@ -417,8 +461,12 @@ const PhonePurchaseSale = () => {
       date: rawDate,
       branch_project: targetProjId,
       party_name: party,
+      phone: phone !== '-' ? phone : '',
       model: model !== '-' ? model : '',
       imei: imei !== '-' ? imei : '',
+      consumption: consumption !== '-' ? consumption : 'USED PHONE',
+      warranty: warranty !== '-' ? warranty : '',
+      payment_type: paymentType !== '-' ? paymentType : '',
       amount: r.grand_total ? String(r.grand_total) : ''
     });
     setEditId(r.name);
@@ -605,6 +653,74 @@ const PhonePurchaseSale = () => {
               />
             </div>
 
+            {activeTab === 'sales' && (
+              <>
+                <div className="input-group">
+                  <label>Customer Phone</label>
+                  <input 
+                    type="text" 
+                    className="input-field" 
+                    placeholder="e.g. +91-9995718842"
+                    value={formData.phone} 
+                    onChange={e => handleInputChange('phone', e.target.value)} 
+                  />
+                </div>
+
+                <div className="input-group">
+                  <label>Consumption / Condition</label>
+                  <input 
+                    type="text" 
+                    list="phone-consumption-list"
+                    className="input-field" 
+                    placeholder="e.g. USED PHONE, NEW PHONE"
+                    value={formData.consumption} 
+                    onChange={e => handleInputChange('consumption', e.target.value)} 
+                  />
+                  <datalist id="phone-consumption-list">
+                    <option value="USED PHONE" />
+                    <option value="NEW PHONE" />
+                  </datalist>
+                </div>
+
+                <div className="input-group">
+                  <label>Warranty</label>
+                  <input 
+                    type="text" 
+                    list="phone-warranty-list"
+                    className="input-field" 
+                    placeholder="e.g. 11 MONTHS, 6 MONTHS"
+                    value={formData.warranty} 
+                    onChange={e => handleInputChange('warranty', e.target.value)} 
+                  />
+                  <datalist id="phone-warranty-list">
+                    <option value="NO WARRANTY" />
+                    <option value="3 MONTHS" />
+                    <option value="6 MONTHS" />
+                    <option value="11 MONTHS" />
+                    <option value="1 YEAR" />
+                  </datalist>
+                </div>
+
+                <div className="input-group">
+                  <label>Payment Type</label>
+                  <input 
+                    type="text" 
+                    list="phone-payment-list"
+                    className="input-field" 
+                    placeholder="e.g. Cash, Bank"
+                    value={formData.payment_type} 
+                    onChange={e => handleInputChange('payment_type', e.target.value)} 
+                  />
+                  <datalist id="phone-payment-list">
+                    <option value="Cash" />
+                    <option value="Bank" />
+                    <option value="Credit" />
+                    <option value="Cash, Bank" />
+                  </datalist>
+                </div>
+              </>
+            )}
+
           </div>
           
           <div style={{ display: 'flex', gap: '1rem', marginTop: '1.5rem' }}>
@@ -706,7 +822,7 @@ const PhonePurchaseSale = () => {
                             boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
                             borderRadius: '8px',
                             zIndex: 100,
-                            minWidth: '110px',
+                            minWidth: activeTab === 'sales' ? '155px' : '110px',
                             overflow: 'hidden'
                           }}
                         >
@@ -716,6 +832,14 @@ const PhonePurchaseSale = () => {
                           >
                             <Edit size={14} /> Edit
                           </button>
+                          {activeTab === 'sales' && (
+                            <button 
+                              onClick={() => handleDownloadInvoice(r)}
+                              style={{ width: '100%', padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text-main)', borderBottom: '1px solid rgba(0,0,0,0.05)' }}
+                            >
+                              <Download size={14} /> Download Invoice
+                            </button>
+                          )}
                           <button 
                             onClick={() => handleDelete(r.name)}
                             style={{ width: '100%', padding: '0.75rem 1rem', display: 'flex', alignItems: 'center', gap: '0.5rem', background: 'transparent', border: 'none', cursor: 'pointer', fontSize: '0.85rem', color: '#ff6b6b' }}
