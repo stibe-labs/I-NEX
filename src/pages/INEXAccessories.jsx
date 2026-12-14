@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { fetchINEXItems, getNextINEXItemId, createINEXItem, updateINEXItem, deleteINEXItem, toggleINEXItemStatus, getINEXBranchConfig } from '../api/frappeClient';
-import { Plus, Save, X, Package, RefreshCw, Loader2, MoreVertical, Edit, Trash2, Power, Eye, EyeOff, Search } from 'lucide-react';
+import { Plus, Save, X, Package, RefreshCw, Loader2, MoreVertical, Edit, Trash2, Power, Eye, EyeOff, Search, Download } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { useAuth } from '../App';
+import { downloadInexInvoicePDF } from '../utils/invoicePdf';
 
 const BRANCH_CONFIG = getINEXBranchConfig();
 const BRANCH_NAMES = Object.keys(BRANCH_CONFIG);
@@ -188,6 +189,37 @@ const INEXAccessories = () => {
     } finally {
       setIsSaving(false);
     }
+  };
+
+  const handleDownloadInvoice = (item) => {
+    const selling = item.selling_price !== undefined && item.selling_price !== null && Number(item.selling_price) > 0
+      ? item.selling_price
+      : null;
+    const purchase = item.purchase_price !== undefined && item.purchase_price !== null && Number(item.purchase_price) > 0
+      ? item.purchase_price
+      : null;
+    const amountVal = selling ?? purchase ?? 0;
+    const hasQty = item.custom_unit_qty !== undefined && item.custom_unit_qty !== null && String(item.custom_unit_qty).trim() !== '' && item.custom_unit_qty !== 'Nos';
+    const paymentStr = item.custom_payment
+      ? (item.custom_payment.toLowerCase() === 'paid' ? 'Paid' : 'Credit')
+      : 'N/A';
+    const safeCode = (item.item_code || item.item_name || 'Accessory').replace(/[^a-zA-Z0-9_-]/g, '_');
+
+    downloadInexInvoicePDF({
+      branch: selectedBranch,
+      date: item.creation,
+      customerName: item.custom_supplier_name || '-',
+      customerPhone: '-',
+      warranty: '-',
+      paymentType: paymentStr,
+      saleInvoiceNo: item.item_code || '-',
+      model: item.item_name || item.item_code || '-',
+      imei: item.item_code || '-',
+      consumption: hasQty ? `QTY: ${item.custom_unit_qty}` : '-',
+      amount: amountVal,
+      fileName: `INEX_Invoice_${safeCode}.pdf`
+    });
+    setDropdownOpen(null);
   };
 
   const handleEditClick = (item) => {
@@ -817,7 +849,7 @@ const INEXAccessories = () => {
                               zIndex: 100,
                               display: 'flex',
                               flexDirection: 'column',
-                              minWidth: '130px'
+                              minWidth: '165px'
                             }}>
                               <button 
                                 onClick={() => handleEditClick(item)}
@@ -826,6 +858,14 @@ const INEXAccessories = () => {
                                 onMouseOut={(e) => e.currentTarget.style.background = 'transparent'}
                               >
                                 <Edit size={14} style={{ color: 'var(--primary-color)' }} /> Edit
+                              </button>
+                              <button 
+                                onClick={() => handleDownloadInvoice(item)}
+                                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.5rem 0.75rem', border: 'none', background: 'transparent', width: '100%', textAlign: 'left', cursor: 'pointer', borderRadius: '4px', fontSize: '0.85rem', fontWeight: 500, color: 'var(--text-primary)' }}
+                                onMouseOver={(e) => e.currentTarget.style.background = 'rgba(0,0,0,0.04)'}
+                                onMouseOut={(e) => e.currentTarget.style.background = 'transparent'}
+                              >
+                                <Download size={14} style={{ color: 'var(--primary-color)' }} /> Download Invoice
                               </button>
                               <button 
                                 onClick={() => handleToggleStatus(item)}
