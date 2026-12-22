@@ -329,7 +329,12 @@ export const downloadInexInvoicePDF = ({
     drawSummaryAmount('Total Paid', subtotalStr, sumY + 5.7, true);
 
     // --- 5. CUSTOMER TERMS & CONDITIONS ---
-    let termsY = sumY + 18;
+    const termsDivY = sumY + 13;
+    doc.setDrawColor(229, 231, 235);
+    doc.setLineWidth(0.35);
+    doc.line(leftMargin, termsDivY, rightMargin, termsDivY);
+
+    let termsY = termsDivY + 7.5;
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     doc.setTextColor(17, 24, 39);
