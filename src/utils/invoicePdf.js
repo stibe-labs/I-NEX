@@ -205,12 +205,12 @@ export const downloadInexInvoicePDF = ({
     doc.setLineWidth(0.35);
     doc.line(leftMargin, headerLineY, rightMargin, headerLineY);
 
-    // --- 2. TAX INVOICE TITLE & META ---
+    // --- 2. INVOICE TITLE & META ---
     const titleY = headerLineY + 12;
     doc.setTextColor(17, 24, 39);
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(20);
-    doc.text('Tax Invoice', leftMargin, titleY);
+    doc.text('Invoice', leftMargin, titleY);
 
     // Left: Customer Details
     let custY = titleY + 11;
