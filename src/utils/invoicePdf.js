@@ -139,7 +139,7 @@ export const downloadInexInvoicePDF = ({
   let phoneNoTop = '9993335197';
   let addressLine1 = 'Premium Service Center';
   let addressLine2 = '';
-  const email = 'inexcarekochi@gmail.com';
+  const email = 'inexkochi@gmail.com';
 
   if (branchName.includes('thodupuzha')) {
     phoneNoTop = '9633311255';
@@ -338,16 +338,15 @@ export const downloadInexInvoicePDF = ({
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(10.5);
     doc.setTextColor(17, 24, 39);
-    doc.text('CUSTOMER TERMS & CONDITIONS', leftMargin, termsY);
+    doc.text('CUSTOMER CARE - TERMS & CONDITIONS', leftMargin, termsY);
 
     termsY += 6;
     const terms = [
-      'Repairs carry technical risks, including data loss or device malfunction.',
-      'Please back up your data before service.',
-      'Physical and water damage are not covered under warranty.',
-      'Warranty covers only the serviced part. Original warranty card is mandatory for claims.',
-      'Devices must be collected within 30 days from the submission date. iNex will not be responsible for devices left uncollected beyond this period, subject to applicable law.',
-      'Report service-related complaints within 30 days.'
+      'We handle every device with professional care. However, repairs may involve technical risks, including data loss or unexpected device issues.',
+      'Please back up your important data before handing over your device for service.',
+      'Physical damage and water damage are not covered under service warranty.',
+      'Service warranty applies only to the specific part repaired or replaced. Please retain your original warranty card for claims.',
+      'Kindly collect your device within 30 days of submission. iNex Care cannot take responsibility for devices left uncollected beyond this period, subject to applicable law.'
     ];
 
     doc.setFont('helvetica', 'normal');
@@ -363,7 +362,7 @@ export const downloadInexInvoicePDF = ({
     });
 
     // --- 6. DIVIDER + BARCODE + THANK YOU FOOTER ---
-    const bottomDivY = Math.max(termsY + 4, 226);
+    const bottomDivY = termsY + 5;
     doc.setDrawColor(107, 114, 128);
     doc.setLineWidth(0.35);
     doc.line(leftMargin, bottomDivY, rightMargin, bottomDivY);
