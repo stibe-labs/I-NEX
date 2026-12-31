@@ -242,11 +242,9 @@ export const downloadInexInvoicePDF = ({
       ['Invoice No.', saleInvoiceNo || '-'],
       ['Invoice Date', dateString],
       ['Service Order', serviceOrder || '-'],
-      ['Payment Mode', paymentType || 'N/A']
+      ['Payment Mode', paymentType || 'N/A'],
+      ['Warranty', warranty && warranty !== '-' ? warranty : 'N/A']
     ];
-    if (warranty && warranty !== '-') {
-      metaRows.push(['Warranty', warranty]);
-    }
     for (const [lbl, val] of metaRows) {
       metaY += drawKeyVal(lbl, val, 120, 145.5, 149, metaY, 47) + 1.1;
     }
